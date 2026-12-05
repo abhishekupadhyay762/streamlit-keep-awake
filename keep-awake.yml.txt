@@ -1,0 +1,46 @@
+name: Keep Streamlit apps awake
+
+on:
+  schedule:
+    # Every 2 hours. GitHub often starts scheduled runs late or skips some,
+    # so running often keeps every app well inside its ~12-hour sleep timer.
+    - cron: "17 */2 * * *"
+    # Once a week: a small commit so GitHub never pauses this schedule
+    - cron: "0 3 * * 1"
+  workflow_dispatch: {}   # lets you click "Run workflow" by hand
+
+permissions:
+  contents: write
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: false
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Visit every app
+        run: python keep_awake.py
+
+      - name: Weekly keep-alive commit
+        if: github.event.schedule == '0 3 * * 1'
+        run: |
+          date -u > last_weekly_run.txt
+          git config user.name "keep-awake-bot"
+          git config user.email "keep-awake-bot@users.noreply.github.com"
+          git add last_weekly_run.txt
+          git commit -m "Weekly keep-alive" || echo "Nothing to commit"
+          git push
