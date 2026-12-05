@@ -2,8 +2,9 @@ name: Keep Streamlit apps awake
 
 on:
   schedule:
-    # Every 4 hours (apps sleep after ~12 hours without visitors)
-    - cron: "17 */4 * * *"
+    # Every 2 hours. GitHub often starts scheduled runs late or skips some,
+    # so running often keeps every app well inside its ~12-hour sleep timer.
+    - cron: "17 */2 * * *"
     # Once a week: a small commit so GitHub never pauses this schedule
     - cron: "0 3 * * 1"
   workflow_dispatch: {}   # lets you click "Run workflow" by hand
@@ -11,10 +12,14 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: keep-awake
+  cancel-in-progress: false
+
 jobs:
   wake:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
